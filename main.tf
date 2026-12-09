@@ -13,5 +13,15 @@ resource "azurerm_service_plan" "service_plans" {
   tags                            = each.value.tags
   worker_count                    = each.value.worker_count
   zone_balancing_enabled          = each.value.zone_balancing_enabled
+
+  dynamic "timeouts" {
+    for_each = each.value.timeouts != null ? [each.value.timeouts] : []
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
 }
 

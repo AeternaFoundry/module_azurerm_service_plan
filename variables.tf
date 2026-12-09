@@ -15,6 +15,11 @@ Optional:
     - tags
     - worker_count
     - zone_balancing_enabled
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -30,6 +35,85 @@ EOT
     tags                            = optional(map(string))
     worker_count                    = optional(number)
     zone_balancing_enabled          = optional(bool)
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        can(regex("^[0-9a-zA-Z-_]{1,60}$", v.name))
+      )
+    ])
+    error_message = "[from validate.ServicePlanName: must match ^[0-9a-zA-Z-_]{1,60}$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        contains(["Linux", "Windows", "WindowsContainer"], v.os_type)
+      )
+    ])
+    error_message = "must be one of: Linux, Windows, WindowsContainer"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        v.worker_count == null || (v.worker_count >= 1)
+      )
+    ])
+    error_message = "must be at least 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        v.maximum_elastic_worker_count == null || (v.maximum_elastic_worker_count >= 0)
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.service_plans : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 7 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
